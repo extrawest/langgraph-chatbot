@@ -148,9 +148,7 @@ async def test_search_history_returns_the_texts_it_found():
 
     result = await make_search_history_node(store)({"messages": conversation()}, runtime())
 
-    store.search.assert_awaited_once_with(
-        user_id=USER_ID, query="what is 2+2?", limit=SEARCH_LIMIT
-    )
+    store.search.assert_awaited_once_with(user_id=USER_ID, query="what is 2+2?", limit=SEARCH_LIMIT)
     assert result == {"related": ["we booked Lisbon", "in May"]}
 
 
