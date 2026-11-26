@@ -13,6 +13,9 @@ from langgraph_chatbot.voice.spoken_graph import SpokenOnly
 from langgraph_chatbot.voice.utils import build_voice_token
 from tests.helpers import FakeGraph
 
+USER_ID = uuid.uuid4()
+CHAT_ID = uuid.uuid4()
+
 
 # ------------------------------------------------------------------ token
 def test_voice_token_claims(settings):
@@ -74,7 +77,7 @@ def voice_agent(monkeypatch, settings):
     return agent
 
 
-def job_context(*, attributes=None, identity="user-1", participant_error=None):
+def job_context(*, attributes=None, identity=str(USER_ID), participant_error=None):
     ctx = MagicMock()
     ctx.connect = AsyncMock()
     participant = SimpleNamespace(identity=identity, attributes=attributes or {})
@@ -104,11 +107,22 @@ async def test_entrypoint_requires_chat_id(voice_agent, monkeypatch):
     build.assert_not_awaited()
 
 
+async def test_entrypoint_rejects_a_malformed_id(voice_agent, monkeypatch):
+    build = AsyncMock()
+    monkeypatch.setattr(voice_agent, "build_runtime", build)
+    ctx = job_context(attributes={"chat_id": "not-a-uuid"})
+
+    await voice_agent.entrypoint(ctx)
+
+    ctx.shutdown.assert_called_once_with(reason="malformed id")
+    build.assert_not_awaited()
+
+
 async def test_entrypoint_runtime_failure_shuts_down(voice_agent, monkeypatch, caplog):
     monkeypatch.setattr(
         voice_agent, "build_runtime", AsyncMock(side_effect=RuntimeError("qdrant down"))
     )
-    ctx = job_context(attributes={"chat_id": "chat-1"})
+    ctx = job_context(attributes={"chat_id": str(CHAT_ID)})
 
     await voice_agent.entrypoint(ctx)
 
@@ -130,7 +144,7 @@ async def test_entrypoint_starts_session_with_voice_context(voice_agent, monkeyp
     monkeypatch.setattr(voice_agent, "TurnHandlingOptions", MagicMock())
     monkeypatch.setattr(voice_agent, "elevenlabs", SimpleNamespace(STT=MagicMock(), TTS=tts))
     monkeypatch.setattr(voice_agent, "langchain", SimpleNamespace(LLMAdapter=adapter))
-    ctx = job_context(identity="user-1", attributes={"chat_id": "chat-1"})
+    ctx = job_context(attributes={"chat_id": str(CHAT_ID)})
 
     await voice_agent.entrypoint(ctx)
 
@@ -138,7 +152,7 @@ async def test_entrypoint_starts_session_with_voice_context(voice_agent, monkeyp
     adapter_kwargs = adapter.call_args.kwargs
     assert isinstance(adapter_kwargs["graph"], SpokenOnly)
     assert adapter_kwargs["context"] == ContextSchema(
-        user_id="user-1", chat_id="chat-1", mode=Mode.VOICE
+        user_id=USER_ID, chat_id=CHAT_ID, mode=Mode.VOICE
     )
     assert tts.call_args.kwargs["voice_id"] == settings.eleven_voice_id
     ctx.add_shutdown_callback.assert_called_once_with(runtime.aclose)

@@ -1,5 +1,6 @@
 import logging
 import os
+from uuid import UUID
 
 from dotenv import load_dotenv
 from livekit import agents
@@ -57,13 +58,19 @@ async def entrypoint(ctx: agents.JobContext):
         logger.info("Room closed before a participant joined")
         return
 
-    user_id = participant.identity
-    chat_id = participant.attributes.get("chat_id")
-    if not chat_id:
-        logger.error("Participant %s joined without a chat_id", user_id)
+    raw_chat_id = participant.attributes.get("chat_id")
+    if not raw_chat_id:
+        logger.error("Participant %s joined without a chat_id", participant.identity)
         ctx.shutdown(reason="missing chat_id")
         return
-    log_context.set({"chat_id": chat_id, "user_id": user_id, "mode": "voice"})
+    try:
+        user_id = UUID(participant.identity)
+        chat_id = UUID(raw_chat_id)
+    except ValueError:
+        logger.error("Participant %s joined with a malformed id", participant.identity)
+        ctx.shutdown(reason="malformed id")
+        return
+    log_context.set({"chat_id": str(chat_id), "user_id": str(user_id), "mode": "voice"})
 
     settings = get_settings()
     try:
