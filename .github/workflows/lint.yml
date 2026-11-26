@@ -33,13 +33,12 @@ jobs:
           POETRY_VIRTUALENVS_IN_PROJECT: "true"
         run: poetry install --no-interaction
 
-      # Both steps report without failing the job while the existing violations are
-      # being worked through. Drop continue-on-error once a step is clean: a check
-      # that is always red teaches everyone to ignore it.
       - name: ruff
-        continue-on-error: true
         run: poetry run ruff check --output-format=github .
 
       - name: mypy
         continue-on-error: true
         run: poetry run mypy
+
+      - name: ruff format
+        run: poetry run ruff format --check
