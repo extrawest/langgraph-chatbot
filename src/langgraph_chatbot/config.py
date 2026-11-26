@@ -3,7 +3,6 @@ from functools import lru_cache
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-
 # the default lives out here so the voice worker can read the name without building
 # Settings at import time (see voice/agent.py)
 VOICE_AGENT_NAME = "chatbot-voice"

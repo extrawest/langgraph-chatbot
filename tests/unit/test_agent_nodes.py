@@ -22,8 +22,8 @@ from langgraph_chatbot.ai.nodes.agent import (
     make_load_history_node,
     make_recall_node,
     make_save_node,
-    make_search_history_node,
     make_save_user_question_node,
+    make_search_history_node,
 )
 from langgraph_chatbot.chat.vector_models.stored_message import StoredMessage
 
