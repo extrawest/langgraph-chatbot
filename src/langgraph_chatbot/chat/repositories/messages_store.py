@@ -8,6 +8,7 @@ from qdrant_client.models import (
     IntegerIndexParams,
     IntegerIndexType,
     KeywordIndexParams,
+    KeywordIndexType,
     PayloadSchemaType,
     PointStruct,
 )
@@ -40,7 +41,7 @@ class MessagesStore:
         await self._client.create_payload_index(
             collection_name=self._collection,
             field_name="group_id",
-            field_schema=KeywordIndexParams(type="keyword", is_tenant=True),
+            field_schema=KeywordIndexParams(type=KeywordIndexType.KEYWORD, is_tenant=True),
         )
         await self._client.create_payload_index(
             collection_name=self._collection,
@@ -106,12 +107,14 @@ class MessagesStore:
             limit=limit,
         )
 
-        return [StoredMessage(**p.payload) for p in reversed(points)]
+        return [StoredMessage.model_validate(p.payload) for p in reversed(points)]
 
     @staticmethod
     def _tenant_filter(user_id: UUID, chat_id: UUID | None = None) -> models.Filter:
         """group_id is always required - the only place tenant isolation lives."""
-        must = [models.FieldCondition(key="group_id", match=models.MatchValue(value=str(user_id)))]
+        must: list[models.Condition] = [
+            models.FieldCondition(key="group_id", match=models.MatchValue(value=str(user_id)))
+        ]
         if chat_id is not None:
             must.append(
                 models.FieldCondition(key="chat_id", match=models.MatchValue(value=str(chat_id)))
@@ -136,7 +139,7 @@ class MessagesStore:
             with_payload=True,
             with_vectors=False,
         )
-        return [StoredMessage(**p.payload) for p in response.points]
+        return [StoredMessage.model_validate(p.payload) for p in response.points]
 
     async def delete_chat(self, *, user_id: UUID, chat_id: UUID) -> None:
         await self._client.delete(

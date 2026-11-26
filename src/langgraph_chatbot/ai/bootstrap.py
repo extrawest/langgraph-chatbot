@@ -7,10 +7,9 @@ from fastmcp import Client
 from fastmcp.client.transports import StreamableHttpTransport
 from langchain.mcp import MCPAdapter
 from langchain_openai import OpenAIEmbeddings
-from langgraph.graph.state import CompiledStateGraph
 from qdrant_client import AsyncQdrantClient
 
-from langgraph_chatbot.ai.graph import build_graph
+from langgraph_chatbot.ai.graph import ChatGraph, build_graph
 from langgraph_chatbot.ai.llm import build_llm
 from langgraph_chatbot.ai.memory import UserMemory
 from langgraph_chatbot.chat.repositories.messages_store import MessagesStore
@@ -36,7 +35,7 @@ class AppRuntime:
     qdrant: AsyncQdrantClient
     messages_store: MessagesStore
     user_memory: UserMemory
-    graph: CompiledStateGraph
+    graph: ChatGraph
     # owns everything that must be closed: MCP adapters, Mem0, Qdrant
     stack: AsyncExitStack
 
@@ -84,7 +83,7 @@ async def build_runtime(settings: Settings, *, ensure_collection: bool = True) -
             client=qdrant,
             embeddings=OpenAIEmbeddings(
                 model=settings.embedding_model,
-                api_key=settings.llm_api_key.get_secret_value(),
+                api_key=settings.llm_api_key,
                 base_url=settings.llm_base_url,
                 dimensions=settings.embedding_dims,
                 check_embedding_ctx_length=False,

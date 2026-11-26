@@ -3,10 +3,11 @@ import uuid
 from collections.abc import AsyncIterator
 
 from langchain_core.messages import HumanMessage
-from langgraph.graph.state import CompiledStateGraph
+from langgraph.graph.state import RunnableConfig
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from langgraph_chatbot.ai.context import ContextSchema
+from langgraph_chatbot.ai.graph import ChatGraph
 from langgraph_chatbot.chat.events import (
     ChatEvent,
     DoneEvent,
@@ -38,7 +39,7 @@ class ChatService:
         self,
         session: AsyncSession,
         repo: ChatRepository,
-        graph: CompiledStateGraph,
+        graph: ChatGraph,
         messages_store: MessagesStore,
     ) -> None:
         self._session = session
@@ -104,11 +105,11 @@ class ChatService:
         # no reset: each request runs in its own task, so nothing leaks to others
         log_context.set({"chat_id": str(chat_id), "user_id": str(user_id), "mode": "text"})
         yield ChatEvent(chat_id=chat_id, title=chat.title)
-        config = {"metadata": {"chat_id": str(chat_id)}}
+        config: RunnableConfig = {"metadata": {"chat_id": str(chat_id)}}
         context = ContextSchema(user_id=user_id, chat_id=chat_id)
 
         try:
-            async for chunk, meta in self._graph.astream(
+            async for chunk, meta in self._graph.astream(  # type: ignore[call-overload]
                 {"messages": [HumanMessage(content=message)]},
                 config=config,
                 context=context,

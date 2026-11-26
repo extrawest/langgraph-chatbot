@@ -11,6 +11,7 @@ Layout and event wiring only; handler logic lives in handlers.py, pure helpers i
 import inspect
 import logging
 import os
+from typing import Any
 
 import gradio as gr
 from dotenv import load_dotenv
@@ -34,7 +35,7 @@ API_URL_INTERNAL = os.environ.get("API_URL_INTERNAL", "http://127.0.0.1:8000")
 API_URL_PUBLIC = os.environ.get("API_URL_PUBLIC", API_URL_INTERNAL)
 
 # Gradio 5 needs type="messages"; Gradio 6 dropped the argument (messages only).
-_CHATBOT_KWARGS = (
+_CHATBOT_KWARGS: dict[str, Any] = (
     {"type": "messages"} if "type" in inspect.signature(gr.Chatbot.__init__).parameters else {}
 )
 # chat list: flat rows like a sidebar menu, only the list scrolls (not the page)
@@ -153,7 +154,7 @@ def build_ui(
             *SIDEBAR_OUTPUTS,
         ]  # fmt: skip
 
-        login_args = {
+        login_args: dict[str, Any] = {
             "fn": h.login,
             "inputs": [login_email, login_password],
             "outputs": SESSION_OUTPUTS,
@@ -164,7 +165,7 @@ def build_ui(
         logout_btn.click(h.logout, None, SESSION_OUTPUTS).then(lambda: None, None, saved_token)
 
         new_chat_btn.click(h.new_chat, [chats_state, histories], SIDEBAR_OUTPUTS)
-        edit_args = {
+        edit_args: dict[str, Any] = {
             "fn": h.confirm_edit,
             "inputs": [token, edit_target, edit_box, current_chat, histories],
             "outputs": [*SIDEBAR_OUTPUTS, histories, edit_target, edit_panel],

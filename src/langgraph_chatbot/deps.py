@@ -5,9 +5,9 @@ from uuid import UUID
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
 from jwt import InvalidTokenError
-from langgraph.graph.state import CompiledStateGraph
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from langgraph_chatbot.ai.graph import ChatGraph
 from langgraph_chatbot.auth.security import decode_access_token
 from langgraph_chatbot.auth.service import AuthService
 from langgraph_chatbot.config import Settings, get_settings
@@ -76,4 +76,4 @@ AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
 UserRepoDep = Annotated[UserRepository, Depends(get_user_repo)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 
-GraphDep = Annotated[CompiledStateGraph, Depends(get_graph)]
+GraphDep = Annotated[ChatGraph, Depends(get_graph)]

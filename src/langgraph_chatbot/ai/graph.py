@@ -1,6 +1,7 @@
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import ToolMessage
 from langgraph.graph import END, START, StateGraph
+from langgraph.graph.state import CompiledStateGraph
 from langgraph.prebuilt import ToolNode, tools_condition
 from langgraph.types import RetryPolicy, TimeoutPolicy
 from openai import (
@@ -26,6 +27,11 @@ from langgraph_chatbot.chat.repositories.messages_store import MessagesStore
 
 TOOL_OUTPUT_LIMIT = 8000
 
+# The compiled graph's type, under one name. langgraph's ContextT defaults to None, so a
+# bare CompiledStateGraph means "a graph without context" and astream(context=...) stops
+# type-checking. Annotate with this instead of spelling the parameters out everywhere.
+ChatGraph = CompiledStateGraph[AppState, ContextSchema]
+
 
 async def trim_tool_output(state: AppState) -> dict:
     """Cap tool results so one huge page cannot flood the model context."""
@@ -50,7 +56,7 @@ async def trim_tool_output(state: AppState) -> dict:
 
 def _custom_retry_on(exc: BaseException) -> bool:
     if isinstance(exc, UnexpectedResponse):
-        return exc.status_code >= 500
+        return exc.status_code is not None and exc.status_code >= 500
     return isinstance(
         exc,
         (
@@ -68,7 +74,7 @@ def build_graph(
     messages_store: MessagesStore,
     user_memory: UserMemory,
     tools,
-):
+) -> ChatGraph:
     workflow = StateGraph(AppState, context_schema=ContextSchema)
     tool_node = ToolNode(
         tools,

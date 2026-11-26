@@ -80,11 +80,13 @@ async def entrypoint(ctx: agents.JobContext):
         ctx.shutdown(reason="runtime failed to start")
         return
 
-    session = AgentSession(
+    session: AgentSession[None] = AgentSession(
         vad=ctx.proc.userdata["vad"],
         stt=elevenlabs.STT(model="scribe_v2_realtime"),
         llm=langchain.LLMAdapter(
-            graph=SpokenOnly(runtime.graph),
+            # duck typing on purpose: the adapter only ever calls astream, and that is
+            # all SpokenOnly implements of PregelProtocol
+            graph=SpokenOnly(runtime.graph),  # type: ignore[arg-type]
             context=ContextSchema(
                 user_id=user_id,
                 chat_id=chat_id,

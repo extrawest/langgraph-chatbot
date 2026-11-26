@@ -19,7 +19,7 @@ class ChatRepository:
         result = await self._session.execute(stmt)
         return result.scalar_one_or_none()
 
-    async def list_for_user(self, user_id: uuid.UUID) -> list[Chat] | None:
+    async def list_for_user(self, user_id: uuid.UUID) -> list[Chat]:
         stmt = select(Chat).where(Chat.user_id == user_id).order_by(Chat.updated_at.desc())
         result = await self._session.execute(stmt)
         return list(result.scalars().all())

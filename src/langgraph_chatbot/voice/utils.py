@@ -9,12 +9,13 @@ from langgraph_chatbot.config import Settings
 
 
 def build_voice_token(settings: Settings, *, user_id, chat_id) -> str:
+    key, secret = settings.livekit_api_key, settings.livekit_api_secret
+    if key is None or secret is None:
+        raise RuntimeError("LiveKit API key and secret are not configured")
+
     room = f"voice-{chat_id}-{uuid4().hex[:8]}"
     return (
-        AccessToken(
-            settings.livekit_api_key.get_secret_value(),
-            settings.livekit_api_secret.get_secret_value(),
-        )
+        AccessToken(key.get_secret_value(), secret.get_secret_value())
         .with_identity(str(user_id))
         .with_attributes({"chat_id": str(chat_id)})
         .with_ttl(timedelta(minutes=10))

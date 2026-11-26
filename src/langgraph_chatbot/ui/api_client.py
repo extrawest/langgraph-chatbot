@@ -62,7 +62,7 @@ class ApiClient:
         return response.json() if response.content else None
 
     # --- auth ---------------------------------------------------------------
-    async def register(self, email: str, password: str, confirm_password) -> None:
+    async def register(self, email: str, password: str, confirm_password: str) -> str:
         data = await self._request(
             "POST",
             "/auth/register",

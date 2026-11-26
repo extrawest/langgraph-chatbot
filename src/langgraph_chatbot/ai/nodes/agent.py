@@ -1,14 +1,15 @@
 import asyncio
 import logging
+from collections.abc import Sequence
 from datetime import UTC, datetime
 
-from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import (
     BaseMessage,
     HumanMessage,
     SystemMessage,
     convert_to_messages,
 )
+from langchain_core.runnables import Runnable
 from langgraph.runtime import Runtime
 
 from langgraph_chatbot.ai.context import ContextSchema, Mode
@@ -60,7 +61,7 @@ on a screen.
 """
 
 
-def _current_turn(messages: list[BaseMessage]) -> list[BaseMessage]:
+def _current_turn(messages: Sequence[BaseMessage]) -> Sequence[BaseMessage]:
     """The turn in progress: the newest user message and everything after it
     (later: tool calls and their results).
 
@@ -72,12 +73,12 @@ def _current_turn(messages: list[BaseMessage]) -> list[BaseMessage]:
     return messages[last_human:]
 
 
-def _question(messages: list[BaseMessage]) -> str:
+def _question(messages: Sequence[BaseMessage]) -> str:
     """Text of the newest user message - the question this run answers."""
     return str(_current_turn(messages)[0].text)
 
 
-def _turn_id(messages: list[BaseMessage]) -> str:
+def _turn_id(messages: Sequence[BaseMessage]) -> str:
     """Id of the newest user message: the same for every retry of a node in this turn.
 
     The graph state assigns ids to messages (add_messages), LiveKit sets its own.
@@ -162,7 +163,7 @@ def _system_prompt(mode: Mode, memories: list[str], related: list[str]) -> str:
     return prompt
 
 
-def make_agent_node(llm: BaseChatModel):
+def make_agent_node(llm: Runnable):
     async def chat(state: AppState, runtime: Runtime[ContextSchema]):
         history = state.get("history", [])
         # whatever the search found is only worth showing if it is not already in

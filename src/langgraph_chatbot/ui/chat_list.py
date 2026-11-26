@@ -5,11 +5,13 @@ selected chat change. Rename / delete do not edit the row itself: the buttons on
 fill and show the static edit panel (see app.py), which keeps the rows simple.
 """
 
+from typing import Any
+
 import gradio as gr
 
 from langgraph_chatbot.ui.handlers import UiHandlers
 
-ROW_BUTTON = {"scale": 1, "min_width": 36}
+ROW_BUTTON: dict[str, Any] = {"scale": 1, "min_width": 36}
 
 
 def render_chat_list(
