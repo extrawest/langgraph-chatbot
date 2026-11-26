@@ -33,6 +33,11 @@ dependencies = [
     "livekit-plugins-silero (>=1.8.10,<2.0.0)",
     "livekit-plugins-langchain (>=1.8.10,<2.0.0)",
     "fastmcp (>=4.2.0,<5.0.0)",
+    "openai (>=3.60.0,<4.0.0)",
+    "langchain-core (>=1.7.4,<2.0.0)",
+    "python-dotenv (>=1.2.4,<2.0.0)",
+    "livekit-api (>=1.2.2,<2.0.0)",
+    "livekit-protocol (>=1.1.29,<2.0.0)",
 ]
 
 [tool.poetry]
@@ -51,7 +56,8 @@ dev = [
     # the minor is pinned on purpose: a ruff minor bump adds rules, and CI going red
     # should be a decision, not a surprise
     "ruff (>=0.16.9,<0.17.0)",
-    "mypy (>=1.0,<2.0.0)"
+    "mypy (>=1.0,<2.0.0)",
+    "langsmith (>=0.16.2,<0.17.0)"
 ]
 
 [tool.pytest.ini_options]
