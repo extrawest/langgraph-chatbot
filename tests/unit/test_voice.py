@@ -144,11 +144,18 @@ async def test_entrypoint_starts_session_with_voice_context(voice_agent, monkeyp
     monkeypatch.setattr(voice_agent, "TurnHandlingOptions", MagicMock())
     monkeypatch.setattr(voice_agent, "elevenlabs", SimpleNamespace(STT=MagicMock(), TTS=tts))
     monkeypatch.setattr(voice_agent, "langchain", SimpleNamespace(LLMAdapter=adapter))
+
+    user_memory = MagicMock()
     ctx = job_context(attributes={"chat_id": str(CHAT_ID)})
+    ctx.proc.userdata = {"vad": MagicMock(), "settings": settings, "user_memory": user_memory}
 
     await voice_agent.entrypoint(ctx)
 
-    build.assert_awaited_once_with(settings, ensure_collection=False)
+    build.assert_awaited_once_with(
+        settings,
+        ensure_collection=False,
+        user_memory=ctx.proc.userdata["user_memory"],
+    )
     adapter_kwargs = adapter.call_args.kwargs
     assert isinstance(adapter_kwargs["graph"], SpokenOnly)
     assert adapter_kwargs["context"] == ContextSchema(
