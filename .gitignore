@@ -12,3 +12,6 @@ wheels/
 .env
 .coverage
 htmlcov/
+
+.vscode
+.DS_Store
