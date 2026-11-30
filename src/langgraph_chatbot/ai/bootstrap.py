@@ -20,21 +20,12 @@ from langgraph_chatbot.config import Settings
 
 logger = logging.getLogger(__name__)
 
-# Only quick tools go to the model: crawl/research-style ones take minutes, which is
-# useless in a chat and dead air in a voice call. The names of the tools each server
-# really exposes are logged at startup - if one of these is wrong, the list is empty.
 TAVILY_TOOLS = {"tavily_search", "tavily_extract"}
 FIRECRAWL_TOOLS = {"firecrawl_scrape", "firecrawl_search"}
 
 
 @dataclass
 class AppRuntime:
-    """Everything the AI side needs, built once per process.
-
-    The FastAPI app builds one in lifespan; every voice job (separate process)
-    builds its own in the entrypoint. Same code, separate objects.
-    """
-
     qdrant: AsyncQdrantClient
     messages_store: MessagesStore
     user_memory: UserMemory
@@ -43,17 +34,11 @@ class AppRuntime:
     stack: AsyncExitStack
 
     async def aclose(self) -> None:
-        # closes in reverse order of creation; a failure in one callback does not
-        # skip the others
         await self.stack.aclose()
 
 
 async def _load_tools(stack: AsyncExitStack, name: str, target, allowed: set[str]) -> list:
-    """Connect one MCP server and return its tools; [] if it is unavailable.
-
-    An MCP server being down must not take the chat (or a voice call) down with it.
-    The log line carries only the error type: messages can contain the URL with the key.
-    """
+    """Connect one MCP server and return its tools; [] if it is unavailable."""
     try:
         adapter = await stack.enter_async_context(MCPAdapter(target))
         tools = [t for t in await adapter.list_tools() if t.name in allowed]

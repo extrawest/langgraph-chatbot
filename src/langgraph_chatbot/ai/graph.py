@@ -27,9 +27,6 @@ from langgraph_chatbot.chat.repositories.messages_store import MessagesStore
 
 TOOL_OUTPUT_LIMIT = 8000
 
-# The compiled graph's type, under one name. langgraph's ContextT defaults to None, so a
-# bare CompiledStateGraph means "a graph without context" and astream(context=...) stops
-# type-checking. Annotate with this instead of spelling the parameters out everywhere.
 ChatGraph = CompiledStateGraph[AppState, ContextSchema]
 
 

@@ -50,11 +50,6 @@ def build_mem0_config(settings: Settings) -> dict:
 
 
 class UserMemory:
-    """Cross-chat memory of one user (facts, preferences). Thin wrapper over Mem0.
-
-    Isolation: every call takes user_id (from the JWT) and passes it to Mem0.
-    """
-
     def __init__(self, memory: AsyncMemory) -> None:
         self._memory = memory
         self._tasks: set[asyncio.Task] = set()
@@ -82,7 +77,7 @@ class UserMemory:
     def remember_in_background(self, **kwargs) -> None:
         """Mem0.add calls an LLM (seconds): never make the user wait for it."""
         task = asyncio.create_task(self._safe_remember(**kwargs))
-        self._tasks.add(task)  # keep a reference, otherwise the task may be GC'd
+        self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
 
     async def _safe_remember(self, **kwargs) -> None:
