@@ -1,6 +1,9 @@
+import asyncio
 import logging
 from contextlib import AsyncExitStack
 from dataclasses import dataclass
+from functools import partial
+from itertools import chain
 from urllib.parse import quote
 
 from fastmcp import Client
@@ -61,7 +64,9 @@ async def _load_tools(stack: AsyncExitStack, name: str, target, allowed: set[str
     return tools
 
 
-async def build_runtime(settings: Settings, *, ensure_collection: bool = True) -> AppRuntime:
+async def build_runtime(
+    settings: Settings, *, ensure_collection: bool = True, **kwargs
+) -> AppRuntime:
     llm = build_llm(settings)
 
     # Every resource goes into the stack right after it is created. If anything below
@@ -92,17 +97,29 @@ async def build_runtime(settings: Settings, *, ensure_collection: bool = True) -
         if ensure_collection:
             await messages_store.ensure_collection()
 
-        user_memory = UserMemory.from_settings(settings)
+        if kwargs.get("user_memory"):
+            user_memory = kwargs["user_memory"]
+        else:
+            user_memory = UserMemory.from_settings(settings)
         # registered after Qdrant, so it closes first: pending Mem0 writes finish
         # while the Qdrant client is still open
         stack.push_async_callback(user_memory.aclose)
 
-        tools = []
+        tools_tasks = []
         if settings.tavily_api_key:
             # Tavily takes the key as a query parameter
             key = quote(settings.tavily_api_key.get_secret_value(), safe="")
             url = f"{settings.tavily_mcp_url}?tavilyApiKey={key}"
-            tools += await _load_tools(stack, "Tavily", url, TAVILY_TOOLS)
+
+            tools_tasks.append(
+                partial(
+                    _load_tools,
+                    stack,
+                    "Tavily",
+                    url,
+                    TAVILY_TOOLS,
+                )
+            )
         if settings.firecrawl_api_key:
             firecrawl = Client(
                 StreamableHttpTransport(
@@ -110,7 +127,18 @@ async def build_runtime(settings: Settings, *, ensure_collection: bool = True) -
                     auth=settings.firecrawl_api_key.get_secret_value(),
                 )
             )
-            tools += await _load_tools(stack, "Firecrawl", firecrawl, FIRECRAWL_TOOLS)
+            tools_tasks.append(
+                partial(
+                    _load_tools,
+                    stack,
+                    "Firecrawl",
+                    firecrawl,
+                    FIRECRAWL_TOOLS,
+                )
+            )
+
+        results = await asyncio.gather(*(task() for task in tools_tasks))
+        tools = list(chain.from_iterable(results))
 
         graph = build_graph(llm, messages_store, user_memory, tools)
 
