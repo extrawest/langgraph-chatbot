@@ -62,27 +62,23 @@ class UserMemory:
         result = await self._memory.search(query, filters={"user_id": str(user_id)}, top_k=limit)
         return [item["memory"] for item in result.get("results", [])]
 
-    async def remember(
+    def remember_in_background(
         self, *, user_id: UUID, chat_id: UUID, user_message: str, assistant_message: str
     ) -> None:
-        await self._memory.add(
-            [
-                {"role": "user", "content": user_message},
-                {"role": "assistant", "content": assistant_message},
-            ],
-            user_id=str(user_id),
-            metadata={"chat_id": str(chat_id)},
-        )
-
-    def remember_in_background(self, **kwargs) -> None:
         """Mem0.add calls an LLM (seconds): never make the user wait for it."""
-        task = asyncio.create_task(self._safe_remember(**kwargs))
+        messages = [
+            {"role": "user", "content": user_message},
+            {"role": "assistant", "content": assistant_message},
+        ]
+        task = asyncio.create_task(self._add(messages, user_id=user_id, chat_id=chat_id))
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
 
-    async def _safe_remember(self, **kwargs) -> None:
+    async def _add(self, messages: list[dict], *, user_id: UUID, chat_id: UUID) -> None:
         try:
-            await self.remember(**kwargs)
+            await self._memory.add(
+                messages, user_id=str(user_id), metadata={"chat_id": str(chat_id)}
+            )
         except Exception:
             logger.exception("Mem0 add failed")
 

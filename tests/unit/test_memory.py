@@ -93,9 +93,11 @@ async def test_recall_without_results(mem0):
 
 
 async def test_remember_sends_the_exchange(mem0):
-    await UserMemory(mem0).remember(
+    user_memory = UserMemory(mem0)
+    user_memory.remember_in_background(
         user_id=USER_ID, chat_id=CHAT_ID, user_message="hi", assistant_message="hello"
     )
+    await user_memory.aclose()
 
     mem0.add.assert_awaited_once_with(
         [{"role": "user", "content": "hi"}, {"role": "assistant", "content": "hello"}],
