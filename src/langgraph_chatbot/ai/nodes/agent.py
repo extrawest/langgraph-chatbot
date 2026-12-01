@@ -93,10 +93,7 @@ def make_load_history_node(messages_store: MessagesStore):
             user_id=ctx.user_id, chat_id=ctx.chat_id, limit=HISTORY_LIMIT
         )
         # plain dicts, not messages: see the note in AppState.history
-        history = [
-            {"role": "user" if m.role == "user" else "assistant", "content": m.content}
-            for m in stored
-        ]
+        history = [{"role": m.role, "content": m.content} for m in stored]
         return {"history": history}
 
     return load_history

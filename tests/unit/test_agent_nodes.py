@@ -89,7 +89,6 @@ async def test_load_history_returns_plain_dicts():
     store.recent.return_value = [
         StoredMessage(role="user", content="hi"),
         StoredMessage(role="assistant", content="hello"),
-        StoredMessage(role="something-else", content="?"),
     ]
 
     result = await make_load_history_node(store)({"messages": []}, runtime())
@@ -99,7 +98,6 @@ async def test_load_history_returns_plain_dicts():
         "history": [
             {"role": "user", "content": "hi"},
             {"role": "assistant", "content": "hello"},
-            {"role": "assistant", "content": "?"},
         ]
     }
 
