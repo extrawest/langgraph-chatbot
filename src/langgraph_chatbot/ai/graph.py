@@ -19,7 +19,6 @@ from langgraph_chatbot.ai.nodes.agent import (
     make_load_history_node,
     make_recall_node,
     make_save_node,
-    make_save_user_question_node,
     make_search_history_node,
 )
 from langgraph_chatbot.ai.state import AppState
@@ -88,9 +87,6 @@ def build_graph(
         retry_policy=RetryPolicy(retry_on=_custom_retry_on),
     )
     workflow.add_node(
-        "save_user_question", make_save_user_question_node(messages_store, user_memory)
-    )
-    workflow.add_node(
         "save",
         make_save_node(messages_store, user_memory),
         retry_policy=RetryPolicy(retry_on=_custom_retry_on),
@@ -108,12 +104,11 @@ def build_graph(
         tools_condition,
         {
             "tools": "agent_tools",
-            END: "save_user_question",
+            END: "save",
         },
     )
     workflow.add_edge("agent_tools", "trim_tool_output")
     workflow.add_edge("trim_tool_output", "agent")
 
-    workflow.add_edge("save_user_question", "save")
     workflow.add_edge("save", END)
     return workflow.compile()

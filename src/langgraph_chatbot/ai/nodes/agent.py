@@ -73,17 +73,12 @@ def _current_turn(messages: Sequence[BaseMessage]) -> Sequence[BaseMessage]:
     return messages[last_human:]
 
 
-def _question(messages: Sequence[BaseMessage]) -> str:
-    """Text of the newest user message - the question this run answers."""
-    return str(_current_turn(messages)[0].text)
+def _last_human(messages: Sequence[BaseMessage]) -> BaseMessage:
+    """The newest user message - the question this run answers.
 
-
-def _turn_id(messages: Sequence[BaseMessage]) -> str:
-    """Id of the newest user message: the same for every retry of a node in this turn.
-
-    The graph state assigns ids to messages (add_messages), LiveKit sets its own.
+    Its id is stable across node retries in this turn, so it doubles as the turn id.
     """
-    return str(_current_turn(messages)[0].id)
+    return _current_turn(messages)[0]
 
 
 def make_load_history_node(messages_store: MessagesStore):
@@ -106,7 +101,7 @@ def make_recall_node(user_memory: UserMemory):
             memories = await asyncio.wait_for(
                 user_memory.recall(
                     user_id=runtime.context.user_id,
-                    query=_question(state["messages"]),
+                    query=_last_human(state["messages"]).text,
                 ),
                 timeout=RECALL_TIMEOUT_SECONDS,
             )
@@ -123,7 +118,7 @@ def make_search_history_node(messages_store: MessagesStore):
         try:
             found = await messages_store.search(
                 user_id=runtime.context.user_id,
-                query=_question(state["messages"]),
+                query=_last_human(state["messages"]).text,
                 limit=SEARCH_LIMIT,
             )
         except Exception:
@@ -180,34 +175,27 @@ def make_agent_node(llm: Runnable):
     return chat
 
 
-def make_save_user_question_node(messages_store: MessagesStore, user_memory: UserMemory):
-    async def save_user_question(state: AppState, runtime: Runtime[ContextSchema]):
-        ctx = runtime.context
-        question = _question(state["messages"])
-        # .text, not .content: content may be a list of blocks, and embedding it fails
-        await messages_store.add(
-            user_id=ctx.user_id,
-            chat_id=ctx.chat_id,
-            turn_id=_turn_id(state["messages"]),
-            role="user",
-            content=question,
-        )
-
-    return save_user_question
-
-
 def make_save_node(messages_store: MessagesStore, user_memory: UserMemory):
     async def save(state: AppState, runtime: Runtime[ContextSchema]):
         ctx = runtime.context
-        question = _question(state["messages"])
+        human = _last_human(state["messages"])
+        turn_id = str(human.id)
         # .text, not .content: content may be a list of blocks, and embedding it fails
+        question = str(human.text)
         answer = str(state["messages"][-1].text)
 
+        await messages_store.add(
+            user_id=ctx.user_id,
+            chat_id=ctx.chat_id,
+            turn_id=turn_id,
+            role="user",
+            content=question,
+        )
         if answer:
             await messages_store.add(
                 user_id=ctx.user_id,
                 chat_id=ctx.chat_id,
-                turn_id=_turn_id(state["messages"]),
+                turn_id=turn_id,
                 role="assistant",
                 content=answer,
             )

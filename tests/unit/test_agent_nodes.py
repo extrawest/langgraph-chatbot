@@ -2,7 +2,7 @@ import asyncio
 import uuid
 from datetime import UTC, datetime
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, call
 
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
@@ -15,14 +15,12 @@ from langgraph_chatbot.ai.nodes.agent import (
     SYSTEM_PROMPT,
     VOICE_SYSTEM_PROMPT,
     _current_turn,
-    _question,
+    _last_human,
     _system_prompt,
-    _turn_id,
     make_agent_node,
     make_load_history_node,
     make_recall_node,
     make_save_node,
-    make_save_user_question_node,
     make_search_history_node,
 )
 from langgraph_chatbot.chat.vector_models.stored_message import StoredMessage
@@ -53,9 +51,8 @@ def test_current_turn_starts_at_newest_human_message():
     assert [m.id for m in turn] == ["h-now", "a-tool", "t-1"]
 
 
-def test_question_and_turn_id_come_from_newest_human_message():
-    assert _question(conversation()) == "what is 2+2?"
-    assert _turn_id(conversation()) == "h-now"
+def test_last_human_is_the_newest_human_message():
+    assert _last_human(conversation()).id == "h-now"
 
 
 def test_system_prompt_by_mode():
@@ -217,16 +214,6 @@ async def test_agent_includes_memories_in_system_prompt(scripted_llm):
 
 
 # ------------------------------------------------------------------- saving
-async def test_save_user_question():
-    store = AsyncMock()
-
-    await make_save_user_question_node(store, None)({"messages": conversation()}, runtime())
-
-    store.add.assert_awaited_once_with(
-        user_id=USER_ID, chat_id=CHAT_ID, turn_id="h-now", role="user", content="what is 2+2?"
-    )
-
-
 async def test_save_stores_answer_and_remembers_in_background(user_memory):
     store = AsyncMock()
     messages = [*conversation(), AIMessage("It is 4.", id="a-final")]
@@ -234,9 +221,11 @@ async def test_save_stores_answer_and_remembers_in_background(user_memory):
     result = await make_save_node(store, user_memory)({"messages": messages}, runtime())
 
     assert result == {}
-    store.add.assert_awaited_once_with(
-        user_id=USER_ID, chat_id=CHAT_ID, turn_id="h-now", role="assistant", content="It is 4."
-    )
+    ids = {"user_id": USER_ID, "chat_id": CHAT_ID, "turn_id": "h-now"}
+    assert store.add.await_args_list == [
+        call(**ids, role="user", content="what is 2+2?"),
+        call(**ids, role="assistant", content="It is 4."),
+    ]
     assert user_memory.remembered == [
         {
             "user_id": USER_ID,
@@ -253,7 +242,8 @@ async def test_save_skips_empty_answer(user_memory):
 
     await make_save_node(store, user_memory)({"messages": messages}, runtime())
 
-    store.add.assert_not_awaited()
+    store.add.assert_awaited_once()
+    assert store.add.await_args.kwargs["role"] == "user"
     assert len(user_memory.remembered) == 1
 
 
