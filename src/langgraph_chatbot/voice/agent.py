@@ -29,14 +29,6 @@ setup_logging()
 logger = logging.getLogger(__name__)
 
 
-class Assistant(Agent):
-    def __init__(self) -> None:
-        # The real system prompt lives in the graph (VOICE_SYSTEM_PROMPT): the graph
-        # only looks at the current turn, so these instructions never reach the model.
-        # No chat_ctx either - history comes from Qdrant inside the graph.
-        super().__init__(instructions="")
-
-
 # dev mode keeps 0 idle processes, so the first call pays for the process spawn, the
 # imports and the prewarm itself; one warm process moves all of that before the call
 server = AgentServer(num_idle_processes=1)
@@ -73,20 +65,13 @@ async def entrypoint(ctx: agents.JobContext):
         logger.info("Room closed before a participant joined")
         return
 
-    raw_chat_id = participant.attributes.get("chat_id")
-    if not raw_chat_id:
-        build_runtime_task.cancel()
-        logger.error("Participant %s joined without a chat_id", participant.identity)
-        ctx.shutdown(reason="missing chat_id")
-        return
-
     try:
         user_id = UUID(participant.identity)
-        chat_id = UUID(raw_chat_id)
+        chat_id = UUID(participant.attributes.get("chat_id", ""))
     except ValueError:
         build_runtime_task.cancel()
-        logger.error("Participant %s joined with a malformed id", participant.identity)
-        ctx.shutdown(reason="malformed id")
+        logger.error("Participant %s joined without a valid chat_id", participant.identity)
+        ctx.shutdown(reason="invalid id")
         return
     log_context.set({"chat_id": str(chat_id), "user_id": str(user_id), "mode": "voice"})
 
@@ -117,7 +102,9 @@ async def entrypoint(ctx: agents.JobContext):
         logger.error("Voice session error from %s: %s", type(ev.source).__name__, ev.error)
 
     ctx.add_shutdown_callback(runtime.aclose)
-    await session.start(room=ctx.room, agent=Assistant())
+    # The real system prompt lives in the graph (VOICE_SYSTEM_PROMPT): the graph only
+    # looks at the current turn, so instructions set here would never reach the model.
+    await session.start(room=ctx.room, agent=Agent(instructions=""))
 
 
 if __name__ == "__main__":

@@ -96,25 +96,18 @@ async def test_entrypoint_room_closed_before_participant(voice_agent, monkeypatc
     ctx.shutdown.assert_not_called()
 
 
-async def test_entrypoint_requires_chat_id(voice_agent, monkeypatch):
+@pytest.mark.parametrize(
+    "attributes",
+    [pytest.param({}, id="missing"), pytest.param({"chat_id": "not-a-uuid"}, id="malformed")],
+)
+async def test_entrypoint_rejects_an_invalid_chat_id(voice_agent, monkeypatch, attributes):
     build = AsyncMock()
     monkeypatch.setattr(voice_agent, "build_runtime", build)
-    ctx = job_context(attributes={})
+    ctx = job_context(attributes=attributes)
 
     await voice_agent.entrypoint(ctx)
 
-    ctx.shutdown.assert_called_once_with(reason="missing chat_id")
-    build.assert_not_awaited()
-
-
-async def test_entrypoint_rejects_a_malformed_id(voice_agent, monkeypatch):
-    build = AsyncMock()
-    monkeypatch.setattr(voice_agent, "build_runtime", build)
-    ctx = job_context(attributes={"chat_id": "not-a-uuid"})
-
-    await voice_agent.entrypoint(ctx)
-
-    ctx.shutdown.assert_called_once_with(reason="malformed id")
+    ctx.shutdown.assert_called_once_with(reason="invalid id")
     build.assert_not_awaited()
 
 
@@ -165,9 +158,6 @@ async def test_entrypoint_starts_session_with_voice_context(voice_agent, monkeyp
     ctx.add_shutdown_callback.assert_called_once_with(runtime.aclose)
     session.start.assert_awaited_once()
     assert session.start.await_args.kwargs["room"] is ctx.room
-    ctx.shutdown.assert_not_called()
-
-
-def test_assistant_has_no_instructions_of_its_own(voice_agent):
     # the real prompt lives in the graph; see VOICE_SYSTEM_PROMPT
-    assert voice_agent.Assistant().instructions == ""
+    assert session.start.await_args.kwargs["agent"].instructions == ""
+    ctx.shutdown.assert_not_called()
