@@ -10,8 +10,7 @@ from langgraph_chatbot.config import Settings
 
 def build_voice_token(settings: Settings, *, user_id, chat_id) -> str:
     key, secret = settings.livekit_api_key, settings.livekit_api_secret
-    if key is None or secret is None:
-        raise RuntimeError("LiveKit API key and secret are not configured")
+    assert key and secret
 
     room = f"voice-{chat_id}-{uuid4().hex[:8]}"
     return (
