@@ -38,6 +38,7 @@ dependencies = [
     "python-dotenv (>=1.2.4,<2.0.0)",
     "livekit-api (>=1.2.2,<2.0.0)",
     "livekit-protocol (>=1.1.29,<2.0.0)",
+    "langgraph-prebuilt (>=1.1.1,<1.2.0)",
 ]
 
 [tool.poetry]
